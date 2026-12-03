@@ -86,7 +86,7 @@ mkdir -p $mysql_backup
 mkdir -p $site_backup
 
 # Export and zip the database
-mysqldump -u backups --skip-password $database_name > "${mysql_backup}/mysql-${timestamp}.sql"
+mysqldump --single-transaction --no-tablespaces --quick --lock-tables=false -u backups $database_name > "${mysql_backup}/mysql-${timestamp}.sql"
 zip -j "${mysql_backup}/mysql-${timestamp}.zip" "${mysql_backup}/mysql-${timestamp}.sql"
 
 # Remove the raw sql file to save space
@@ -97,15 +97,27 @@ echo "Site compression to zip"
 cd $site_path
 zip -q -r --symlinks "${site_backup}/site-${timestamp}.zip" .  -x "${site_path}/.git/*"
 
-# MySQL Backup Rotation: Delete files older than 10 days
-find $mysql_backup -type f -name '*.zip' -mtime +10 -exec rm {} \;
 
-# WWW Backup Rotation: Delete files older than 5 days
-find $site_backup -type f -name '*.zip' -mtime +5 -exec rm {} \;
 
 echo "Sync to S3"
-rclone sync -v --ignore-existing $backup_path  "s3-ovh:coworking-metz/${site_name}/site"
-rclone sync  -v --ignore-existing $data_path  "s3-ovh:coworking-metz/${site_name}/data" 
+#rclone sync -v --ignore-existing $backup_path  "s3-ovh:coworking-metz/${site_name}/site"
+rclone copy -v --immutable $backup_path  "s3-ovh:coworking-metz/${site_name}/site"
+rclone sync -v --ignore-existing $data_path  "s3-ovh:coworking-metz/${site_name}/data" 
+
+# MySQL Backup Rotation: Delete files older than 5 days
+find $mysql_backup -type f -name '*.zip' -mtime +5 -exec rm {} \;
+# WWW Backup Rotation: Delete files older than 3 days
+find $site_backup -type f -name '*.zip' -mtime +3 -exec rm {} \;
+
+
+echo "S3 Rotation (DRY RUN): Files older than 10 days that WOULD be deleted..."
+
+rclone delete \
+  --min-age 20d \
+  "s3-ovh:coworking-metz/${site_name}/site"
+
+echo "Dry run completed."
+
 
 # Notify completion
 echo "Backups and rotations completed: ${timestamp}"

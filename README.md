@@ -37,7 +37,7 @@ Il peut être ajouté tel quel en crontab
 
 ### Backups SQL
 
-Créer le compte backups dans MySQL:
+Créer le compte backup dans MySQL:
 ```SQL
 CREATE USER 'backup'@'localhost';
 GRANT SELECT,LOCK TABLES, PROCESS, SHOW VIEW ON *.* TO 'backup'@'localhost';
